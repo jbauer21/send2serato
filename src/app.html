@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Wav.Ninja Static Client</title>
+    <style>
+        body { font-family: sans-serif; background: #f0f2f5; display: flex; justify-content: center; padding-top: 50px; }
+        .card { background: white; padding: 30px; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); width: 100%; max-width: 500px; }
+        h2 { margin-top: 0; color: #333; text-align: center; }
+        .form-group { margin-bottom: 20px; }
+        label { display: block; margin-bottom: 8px; font-weight: bold; color: #555; }
+        input[type="text"] { width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 4px; box-sizing: border-box; }
+        button { width: 100%; padding: 12px; background: #ff0055; color: white; border: none; border-radius: 4px; font-size: 16px; cursor: pointer; transition: background 0.3s; }
+        button:hover { background: #d60047; }
+        button:disabled { background: #ccc; cursor: not-allowed; }
+        .alert { padding: 15px; border-radius: 4px; margin-top: 20px; text-align: center; display: none; }
+        .success { background: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
+        .error { background: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; }
+        .loading { background: #e2e3e5; color: #383d41; border: 1px solid #d6d8db; }
+    </style>
+</head>
+<body>
+
+<div class="card">
+    <h2>Wav.Ninja Static Test</h2>
+    
+    <div class="form-group">
+        <label for="youtube_url">YouTube URL:</label>
+        <input type="text" id="youtube_url" placeholder="https://youtube.com/watch?v=...">
+    </div>
+
+    <div class="form-group">
+        <label for="output_directory">Output Folder Path:</label>
+        <input type="text" id="output_directory" placeholder="C:/Users/YourName/Downloads">
+    </div>
+
+    <button id="submitBtn" onclick="processVideo()">Download WAV</button>
+
+    <div id="statusMessage" class="alert"></div>
+</div>
+
+<script>
+    async function processVideo() {
+        // Elements
+        const ytUrlInput = document.getElementById('youtube_url');
+        const outputDirInput = document.getElementById('output_directory');
+        const statusDiv = document.getElementById('statusMessage');
+        const btn = document.getElementById('submitBtn');
+
+        // Reset UI
+        statusDiv.style.display = 'none';
+        statusDiv.className = 'alert';
+        
+        const ytUrl = ytUrlInput.value.trim();
+        const outputDir = outputDirInput.value.trim();
+
+        // Validation
+        if (!ytUrl || !outputDir) {
+            showStatus("Please fill in both the YouTube URL and Output Path.", "error");
+            return;
+        }
+
+        // Set Loading State
+        btn.disabled = true;
+        btn.innerText = "Processing...";
+        showStatus("Contacting API... this may take a moment.", "loading");
+
+        try {
+            // Call the local Python API
+            const response = await fetch('http://127.0.0.1:8000/process_video', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    youtube_url: ytUrl,
+                    output_directory: outputDir,
+                    filename: `static_download_${Date.now()}.wav`
+                })
+            });
+
+            const data = await response.json();
+
+            if (response.ok) {
+                showStatus("Success! File saved to: " + data.location, "success");
+            } else {
+                // Handle API errors (like 400, 500)
+                const errorMsg = data.detail || "Unknown error occurred.";
+                showStatus("API Error: " + errorMsg, "error");
+            }
+
+        } catch (error) {
+            // Handle Network errors (API down, CORS issues)
+            showStatus("Network Error: Is the Python script running? " + error.message, "error");
+            console.error(error);
+        } finally {
+            // Reset Button
+            btn.disabled = false;
+            btn.innerText = "Download WAV";
+        }
+    }
+
+    function showStatus(message, type) {
+        const statusDiv = document.getElementById('statusMessage');
+        statusDiv.innerText = message;
+        statusDiv.className = `alert ${type}`;
+        statusDiv.style.display = 'block';
+    }
+</script>
+
+</body>
+</html>
